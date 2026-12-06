@@ -240,15 +240,15 @@ function refreshPlayButton(): void {
   $<HTMLButtonElement>('btn-play').disabled = isBlocked;
 }
 
-/** 다음 스테이지가 열리기까지 남은 시간. 시간이 됐는데 아직 만들지 않았으면 "준비 중" */
+/** 다음 스테이지가 열리기까지 남은 시간. 아직 만들지 않은 묶음은 시각 없이 "준비 중" */
 function waitText(): string {
   // 공개는 됐는데 아직 만들지 않은 스테이지
   if (progress.unlocked <= lastOpenStage(progress)) return t('comingSoon');
   const info = nextRelease(progress);
-  if (!info || info.earliestAt === null) return t('comingSoon');
+  // 만들지 않은 묶음에 시각을 보여 주면 그 시각에 열린다고 약속하는 셈이 된다
+  if (!info || info.earliestAt === null || !isBatchBuilt(info.batch)) return t('comingSoon');
   const left = info.earliestAt - stampNow();
-  if (left > 0) return t('opensIn', { time: formatLeft(left) });
-  return isBatchBuilt(info.batch) ? t('opensSoon') : t('comingSoon');
+  return left > 0 ? t('opensIn', { time: formatLeft(left) }) : t('opensSoon');
 }
 
 /** 소리·언어 아이콘 버튼을 지금 설정에 맞춘다 */
@@ -552,11 +552,8 @@ function releaseLines(): string[] {
   if (!info) return [];
   // 공개는 됐는데 아직 만들지 않은 스테이지에서 멈춰 있다
   if (progress.unlocked >= LEVELS.length && progress.unlocked <= lastOpenStage(progress)) return [t('comingSoon')];
-  if (!isBatchBuilt(info.batch)) {
-    // 아직 만들지 않은 묶음도 열릴 날짜는 알려 준다. 그날이 지났으면 "준비 중"
-    if (progress.unlocked < LEVELS.length) return [];
-    if (info.earliestAt === null || info.earliestAt <= stampNow()) return [t('comingSoon')];
-  }
+  // 아직 만들지 않은 묶음은 날짜를 알리지 않는다. 날짜가 지나도 열리지 않기 때문이다
+  if (!isBatchBuilt(info.batch)) return progress.unlocked < LEVELS.length ? [] : [t('comingSoon')];
   const range = stageRange(info.batch);
   const last = BATCHES[info.batch - 1].last + 1;
   const lines: string[] = [];
