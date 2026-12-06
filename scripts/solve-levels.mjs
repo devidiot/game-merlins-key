@@ -14,7 +14,7 @@
  * 길을 찾는다. 적은 지운다. 적 없이도 못 깨면 지형이 잘못된 것이기 때문이다.
  * 대신 탐색이 너무 쉬워지지 않도록 제한 시간은 그대로 둔다.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { LEVELS, SECRET_LEVELS } from '../src/game/levels.ts';
 import { World, TILE } from '../src/game/world.ts';
@@ -300,8 +300,8 @@ function solve(stage, seedRoute = null) {
 // 생성기(generate-levels.mjs)도 같은 탐색기와 동작을 쓴다
 export { solve, MACROS, isSolved, settle };
 
-// 직접 실행했을 때만 명령줄 동작을 한다
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+// 직접 실행했을 때만 명령줄 동작을 한다. import.meta.url 은 심볼릭 링크를 따라간 경로라서 argv 도 실제 경로로 바꿔 비교한다
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main();
 
 function main() {
   const label = (stage) => (stage.needsRune ? `스테이지 ${stage.id}` : `비밀 스테이지 ${stage.id}`);
