@@ -62,7 +62,7 @@ await test('공개: 묶음은 1~30, 31~50, 그 뒤 20개씩', () => {
   assert.deepEqual(BATCHES[0], { first: 0, last: 29 });
   assert.deepEqual(BATCHES[1], { first: 30, last: 49 });
   assert.deepEqual(BATCHES[2], { first: 50, last: 69 });
-  assert.deepEqual(BATCHES.at(-1), { first: 190, last: 199 });
+  assert.deepEqual(BATCHES.at(-1), { first: 290, last: 299 });
 });
 
 await test('공개: 처음에는 30까지, 30을 깨면 즉시 50까지', () => {

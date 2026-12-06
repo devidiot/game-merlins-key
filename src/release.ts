@@ -22,7 +22,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const NORMAL_WAIT_MS = 3 * DAY_MS;
 export const RUNE_WAIT_MS = 1 * DAY_MS;
 /** 계획한 전체 스테이지 수. 아직 만들지 않은 묶음은 "준비 중"으로 보여 준다. */
-export const PLANNED_STAGES = 200;
+export const PLANNED_STAGES = 300;
 const FIRST_BATCH = 30;
 const BATCH = 20;
 
