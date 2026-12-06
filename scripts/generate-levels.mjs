@@ -23,7 +23,7 @@ const MODES = {
   normal: { minLen: 34, enemies: [3, 7], needsRune: true },
   secret: { minLen: 30, enemies: [6, 8], needsRune: false },
   hard: { minLen: 40, enemies: [8, 8], needsRune: true, tighten: (t) => Math.min(120, Math.ceil((t * 2 + 20) / 10) * 10) },
-  insane: { minLen: 48, enemies: [10, 10], needsRune: true, tighten: (t) => Math.ceil((t * 1.5 + 10) / 5) * 5 },
+  insane: { minLen: 48, enemies: [10, 10], needsRune: true, tighten: (t) => Math.min(120, Math.ceil((t * 1.5 + 10) / 5) * 5) },
 };
 
 let seed = Number(process.argv[2]);
