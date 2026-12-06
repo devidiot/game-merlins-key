@@ -27,4 +27,5 @@ npm run check      # 규칙 시험, 스테이지 점검·시뮬레이션, 클리
 npm run build      # 점검 → 타입 검사 → 빌드
 npm run deploy     # 빌드 후 gh-pages 브랜치로 배포
 node scripts/solve-levels.mjs [번호...]   # 스테이지를 실제로 깰 수 있는지 탐색
+node scripts/generate-levels.mjs <씨앗> <개수> <normal|secret|hard|insane>   # 새 스테이지 후보 생성
 ```

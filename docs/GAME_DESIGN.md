@@ -164,6 +164,23 @@ node scripts/solve-levels.mjs --run 5 walk-R …  # 동작을 하나씩 실행�
 
 스테이지 이름과 힌트는 `src/i18n.ts` 의 `stageN`, `hintN` 키에 영어·한국어로 함께 넣는다.
 
+### 생성기로 새 스테이지 만들기
+
+71번부터는 손으로 그리지 않고 `scripts/generate-levels.mjs` 로 만든다.
+무작위 지형을 탐색기로 풀고, 적을 넣은 뒤 같은 길로 다시 깨지는 맵만 내보낸다.
+
+```bash
+# 씨앗만 바꿔 여러 개를 병렬로 돌린다. 한 줄에 맵 하나(JSON)
+for s in 1 2 3 4 5 6 7 8; do node scripts/generate-levels.mjs $s 10 normal > /tmp/n$s.jsonl & done; wait
+node scripts/generate-levels.mjs 9 4 hard     # 어려운 판 (소수 번호)
+node scripts/generate-levels.mjs 9 1 insane   # 아주 어려운 판 (소수 다섯 번째마다)
+node scripts/generate-levels.mjs 9 2 secret   # 비밀 스테이지
+```
+
+후보에서 고른 맵의 `map`·`time` 은 `levels.ts` 에, `route` 는 `routes.json` 에 옮기고,
+`CHAPTERS`·`stageN`·`hintN`·`secretN` 을 함께 늘린 뒤 `npm run check` 로 확인한다.
+뒤 장일수록 `len`(경로 길이)이 긴 맵을 둔다. hard·insane 은 경로가 긴 맵이 드물어 normal 보다 훨씬 오래 걸린다.
+
 ## 구조
 
 ```

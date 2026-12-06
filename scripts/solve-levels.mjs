@@ -15,6 +15,7 @@
  * 대신 탐색이 너무 쉬워지지 않도록 제한 시간은 그대로 둔다.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { LEVELS, SECRET_LEVELS } from '../src/game/levels.ts';
 import { World, TILE } from '../src/game/world.ts';
 
@@ -296,84 +297,92 @@ function solve(stage, seedRoute = null) {
   return { path: null, nodes };
 }
 
-const label = (stage) => (stage.needsRune ? `스테이지 ${stage.id}` : `비밀 스테이지 ${stage.id}`);
+// 생성기(generate-levels.mjs)도 같은 탐색기와 동작을 쓴다
+export { solve, MACROS, isSolved, settle };
 
-// 저장해 둔 길(scripts/routes.json)을 다시 따라가 모든 스테이지가 여전히 깨지는지 본다.
-// 물리나 맵을 고쳤을 때 깨지 못하게 된 스테이지를 빌드 전에 잡는다.
-if (process.argv[2] === '--verify') {
-  const routes = JSON.parse(readFileSync(new URL('./routes.json', import.meta.url), 'utf8'));
-  const table = Object.fromEntries(MACROS);
-  const broken = [];
-  for (const stage of STAGES) {
-    const route = routes[stage.id];
-    if (!route) {
-      broken.push(`${label(stage)}: 저장된 길이 없음`);
-      continue;
+// 직접 실행했을 때만 명령줄 동작을 한다
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+
+function main() {
+  const label = (stage) => (stage.needsRune ? `스테이지 ${stage.id}` : `비밀 스테이지 ${stage.id}`);
+
+  // 저장해 둔 길(scripts/routes.json)을 다시 따라가 모든 스테이지가 여전히 깨지는지 본다.
+  // 물리나 맵을 고쳤을 때 깨지 못하게 된 스테이지를 빌드 전에 잡는다.
+  if (process.argv[2] === '--verify') {
+    const routes = JSON.parse(readFileSync(new URL('./routes.json', import.meta.url), 'utf8'));
+    const table = Object.fromEntries(MACROS);
+    const broken = [];
+    for (const stage of STAGES) {
+      const route = routes[stage.id];
+      if (!route) {
+        broken.push(`${label(stage)}: 저장된 길이 없음`);
+        continue;
+      }
+      const w = newWorld(stage);
+      for (const name of route.split(' ')) {
+        if (w.state !== 'play') break;
+        table[name](w);
+      }
+      if (!isSolved(w, stage)) {
+        const why = w.state === 'clear' ? '룬을 먹지 못함' : '깨지 못함';
+        broken.push(`${label(stage)}: 저장된 길로 ${why} (node scripts/solve-levels.mjs ${stage.id} 로 새 길을 찾으세요)`);
+      }
     }
-    const w = newWorld(stage);
-    for (const name of route.split(' ')) {
-      if (w.state !== 'play') break;
-      table[name](w);
+    if (broken.length) {
+      console.error(broken.join('\n'));
+      process.exit(1);
     }
-    if (!isSolved(w, stage)) {
-      const why = w.state === 'clear' ? '룬을 먹지 못함' : '깨지 못함';
-      broken.push(`${label(stage)}: 저장된 길로 ${why} (node scripts/solve-levels.mjs ${stage.id} 로 새 길을 찾으세요)`);
-    }
+    console.log(`일반 ${LEVELS.length}개(룬 포함)와 비밀 ${SECRET_LEVELS.length}개 모두 저장된 길로 클리어 확인 (적 제외)`);
+    process.exit(0);
   }
-  if (broken.length) {
-    console.error(broken.join('\n'));
+
+  // 디버그: node scripts/solve-levels.mjs --run 1 walk-R walk-R cast-L ...
+  if (process.argv[2] === '--run') {
+    const w = newWorld(stageById(process.argv[3]));
+    const table = Object.fromEntries(MACROS);
+    const cell = () => `(${Math.floor((w.player.x + 6) / TILE) - 1},${Math.floor((w.player.y + 14) / TILE) - 1})`;
+    console.log('시작', cell());
+    for (const name of process.argv.slice(4)) {
+      table[name](w);
+      const flags = [w.hasRune ? '룬' : '', w.hasKey ? '열쇠' : '', w.player.onGround ? '' : '공중'].filter(Boolean);
+      console.log(name.padEnd(11), cell(), w.state, flags.join(' '));
+    }
+    process.exit(0);
+  }
+
+  /** 일반 스테이지는 번호순, 비밀 스테이지는 그 뒤에 */
+  const routeOrder = (id) => (id.startsWith('S') ? 1000 + Number(id.slice(1)) : Number(id));
+
+  function saveRoute(id, route) {
+    const file = new URL('./routes.json', import.meta.url);
+    const routes = JSON.parse(readFileSync(file, 'utf8'));
+    routes[id] = route;
+    const sorted = Object.fromEntries(Object.entries(routes).sort((a, b) => routeOrder(a[0]) - routeOrder(b[0])));
+    writeFileSync(file, JSON.stringify(sorted, null, 2) + '\n');
+  }
+
+  const picked = process.argv.slice(2).filter((a) => !a.startsWith('--')).map(stageById);
+  if (picked.includes(undefined)) {
+    console.error(`스테이지 번호는 1~${LEVELS.length} 또는 S1~S${SECRET_LEVELS.length} 로 적으세요.`);
     process.exit(1);
   }
-  console.log(`일반 ${LEVELS.length}개(룬 포함)와 비밀 ${SECRET_LEVELS.length}개 모두 저장된 길로 클리어 확인 (적 제외)`);
-  process.exit(0);
-}
-
-// 디버그: node scripts/solve-levels.mjs --run 1 walk-R walk-R cast-L ...
-if (process.argv[2] === '--run') {
-  const w = newWorld(stageById(process.argv[3]));
-  const table = Object.fromEntries(MACROS);
-  const cell = () => `(${Math.floor((w.player.x + 6) / TILE) - 1},${Math.floor((w.player.y + 14) / TILE) - 1})`;
-  console.log('시작', cell());
-  for (const name of process.argv.slice(4)) {
-    table[name](w);
-    const flags = [w.hasRune ? '룬' : '', w.hasKey ? '열쇠' : '', w.player.onGround ? '' : '공중'].filter(Boolean);
-    console.log(name.padEnd(11), cell(), w.state, flags.join(' '));
+  let isFailed = false;
+  for (const stage of picked.length ? picked : STAGES) {
+    const t0 = performance.now();
+    const seeds = process.argv.includes('--seed')
+      ? JSON.parse(readFileSync(new URL('./routes.json', import.meta.url), 'utf8'))
+      : {};
+    const r = solve(stage, seeds[stage.id] ?? null);
+    const ms = Math.round(performance.now() - t0);
+    if (r.path) {
+      console.log(`${label(stage)}: 풀림 — 동작 ${r.path.length}개, 남은 시간 ${r.timeLeft}초 (탐색 ${r.nodes}, ${ms}ms)`);
+      console.log(`  ${r.path.join(' ')}`);
+      // --save 를 주면 찾은 길을 routes.json 에 바로 적는다
+      if (process.argv.includes('--save')) saveRoute(stage.id, r.path.join(' '));
+    } else {
+      isFailed = true;
+      console.log(`${label(stage)}: 못 찾음 (탐색 ${r.nodes}, ${ms}ms)`);
+    }
   }
-  process.exit(0);
+  process.exit(isFailed ? 1 : 0);
 }
-
-/** 일반 스테이지는 번호순, 비밀 스테이지는 그 뒤에 */
-const routeOrder = (id) => (id.startsWith('S') ? 1000 + Number(id.slice(1)) : Number(id));
-
-function saveRoute(id, route) {
-  const file = new URL('./routes.json', import.meta.url);
-  const routes = JSON.parse(readFileSync(file, 'utf8'));
-  routes[id] = route;
-  const sorted = Object.fromEntries(Object.entries(routes).sort((a, b) => routeOrder(a[0]) - routeOrder(b[0])));
-  writeFileSync(file, JSON.stringify(sorted, null, 2) + '\n');
-}
-
-const picked = process.argv.slice(2).filter((a) => !a.startsWith('--')).map(stageById);
-if (picked.includes(undefined)) {
-  console.error(`스테이지 번호는 1~${LEVELS.length} 또는 S1~S${SECRET_LEVELS.length} 로 적으세요.`);
-  process.exit(1);
-}
-let isFailed = false;
-for (const stage of picked.length ? picked : STAGES) {
-  const t0 = performance.now();
-  const seeds = process.argv.includes('--seed')
-    ? JSON.parse(readFileSync(new URL('./routes.json', import.meta.url), 'utf8'))
-    : {};
-  const r = solve(stage, seeds[stage.id] ?? null);
-  const ms = Math.round(performance.now() - t0);
-  if (r.path) {
-    console.log(`${label(stage)}: 풀림 — 동작 ${r.path.length}개, 남은 시간 ${r.timeLeft}초 (탐색 ${r.nodes}, ${ms}ms)`);
-    console.log(`  ${r.path.join(' ')}`);
-    // --save 를 주면 찾은 길을 routes.json 에 바로 적는다
-    if (process.argv.includes('--save')) saveRoute(stage.id, r.path.join(' '));
-  } else {
-    isFailed = true;
-    console.log(`${label(stage)}: 못 찾음 (탐색 ${r.nodes}, ${ms}ms)`);
-  }
-}
-process.exit(isFailed ? 1 : 0);
